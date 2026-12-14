@@ -18,7 +18,16 @@ pipeline {
                 '''
             }
         }
-
+        stage('Verify Kubernetes') {
+    steps {
+        bat '''
+            echo Checking Kubernetes connection...
+            echo %KUBECONFIG%
+            kubectl config current-context
+            kubectl get nodes
+        '''
+          }
+       }
         stage('Build Docker Image') {
             steps {
                 bat '''
