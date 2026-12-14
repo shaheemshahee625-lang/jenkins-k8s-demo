@@ -29,8 +29,6 @@ pipeline {
                     @echo off
                     echo Checking Kubernetes connection...
 
-                    echo KUBECONFIG: %KUBECONFIG%
-
                     kubectl config current-context
                     if errorlevel 1 exit /b 1
 
@@ -64,7 +62,7 @@ pipeline {
                         @echo off
                         echo Logging into Docker Hub...
 
-                        echo %DOCKER_TOKEN% | docker login -u "%DOCKER_USERNAME%" --password-stdin
+                        powershell -NoProfile -NonInteractive -Command "$env:DOCKER_TOKEN | docker login --username $env:DOCKER_USERNAME --password-stdin"
 
                         if errorlevel 1 exit /b 1
 
@@ -115,4 +113,3 @@ pipeline {
         }
     }
 }
-
