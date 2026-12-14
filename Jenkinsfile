@@ -1,37 +1,55 @@
+```groovy
 pipeline {
     agent any
 
     environment {
         DOCKER_USER = 'shaheemshahee625'
         IMAGE_NAME = 'jenkins-k8s-demo'
-        PATH = "C:\\Users\\theed\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
-        KUBECONFIG = 'C:\\Users\\theed\\.kube\\minikube-jenkins.yaml'
+
+        PATH = "C:\\Users\\shaheem\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
+
+        KUBECONFIG = 'C:\\Users\\shaheem\\minikube-config.yaml'
     }
 
     stages {
+
         stage('Verify Environment') {
             steps {
                 bat '''
+                    @echo off
+                    echo Checking Docker installation...
                     docker --version
                     if errorlevel 1 exit /b 1
-                    kubectl get nodes
                 '''
             }
         }
+
         stage('Verify Kubernetes') {
-    steps {
-        bat '''
-            echo Checking Kubernetes connection...
-            echo %KUBECONFIG%
-            kubectl config current-context
-            kubectl get nodes
-        '''
-          }
-       }
+            steps {
+                bat '''
+                    @echo off
+                    echo Checking Kubernetes connection...
+
+                    echo KUBECONFIG: %KUBECONFIG%
+
+                    kubectl config current-context
+                    if errorlevel 1 exit /b 1
+
+                    kubectl get nodes
+                    if errorlevel 1 exit /b 1
+                '''
+            }
+        }
+
         stage('Build Docker Image') {
             steps {
                 bat '''
+                    @echo off
+                    echo Building Docker Image...
+
                     docker build -t %DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER% .
+
+                    if errorlevel 1 exit /b 1
                 '''
             }
         }
@@ -45,9 +63,17 @@ pipeline {
                 )]) {
                     bat '''
                         @echo off
-                        echo %DOCKER_TOKEN%| docker login -u "%DOCKER_USERNAME%" --password-stdin
+                        echo Logging into Docker Hub...
+
+                        echo %DOCKER_TOKEN% | docker login -u "%DOCKER_USERNAME%" --password-stdin
+
                         if errorlevel 1 exit /b 1
+
+                        echo Pushing Docker Image...
+
                         docker push %DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER%
+
+                        if errorlevel 1 exit /b 1
                     '''
                 }
             }
@@ -56,13 +82,20 @@ pipeline {
         stage('Deploy to Kubernetes') {
             steps {
                 bat '''
+                    @echo off
+                    echo Deploying application to Kubernetes...
+
                     kubectl apply -f k8s/deployment.yaml
                     if errorlevel 1 exit /b 1
+
                     kubectl apply -f k8s/service.yaml
                     if errorlevel 1 exit /b 1
+
                     kubectl set image deployment/jenkins-demo nginx=%DOCKER_USER%/%IMAGE_NAME%:%BUILD_NUMBER%
                     if errorlevel 1 exit /b 1
+
                     kubectl rollout status deployment/jenkins-demo --timeout=180s
+                    if errorlevel 1 exit /b 1
                 '''
             }
         }
@@ -70,7 +103,17 @@ pipeline {
 
     post {
         always {
+            echo 'Cleaning up Docker credentials...'
             bat(returnStatus: true, script: 'docker logout')
+        }
+
+        success {
+            echo 'CI/CD Pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'CI/CD Pipeline failed. Check Console Output.'
         }
     }
 }
+```
